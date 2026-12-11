@@ -1,0 +1,164 @@
+%%%% Copyright (C) 2026, Christopher Mark Gore,
+%%%% Soli Deo Gloria,
+%%%% All rights reserved.
+%%%%
+%%%% 22 Forest Glade Court, Saint Charles, Missouri 63304 USA.
+%%%% Web: http://cgore.com
+%%%% Email: cgore@cgore.com
+%%%%
+%%%% Redistribution and use in source and binary forms, with or without
+%%%% modification, are permitted provided that the following conditions are met:
+%%%%
+%%%%     * Redistributions of source code must retain the above copyright
+%%%%       notice, this list of conditions and the following disclaimer.
+%%%%
+%%%%     * Redistributions in binary form must reproduce the above copyright
+%%%%       notice, this list of conditions and the following disclaimer in the
+%%%%       documentation and/or other materials provided with the distribution.
+%%%%
+%%%%     * Neither the name of Christopher Mark Gore nor the names of other
+%%%%       contributors may be used to endorse or promote products derived from
+%%%%       this software without specific prior written permission.
+%%%%
+%%%% THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+%%%% AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+%%%% IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+%%%% ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+%%%% LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+%%%% CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+%%%% SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+%%%% INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+%%%% CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+%%%% ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+%%%% POSSIBILITY OF SUCH DAMAGE.
+
+\chapter{Introduction}
+
+Cephas is a Common Lisp library for GPU-based artificial intelligence.  The
+work it is for is the modern language model, and any other model that belongs
+on a GPU~\cite{vaswani-2017}.  The host program, the model, and the training
+loop are Common Lisp.  The GPU program is Chorus.
+
+Chorus~\cite{gore-chorus} is the GPU library.  Cephas calls its generic
+backend, the package \texttt{chorus/backend}.  \texttt{*backend*} selects the
+device family that is present, and \texttt{list-devices} returns the devices
+on that backend.  CUDA, Apple silicon, and AMD stay behind that interface.
+Cephas names none of them.
+
+$\Sigma$~\cite{gore-sigma} supplies the sequences, control, numeric helpers,
+and the \texttt{behavior} tests used throughout this library.
+
+Livermore~\cite{gore-livermore} is a sibling.  It is the evolutionary
+rules-based library: XCS, XCSR, and the time-multiseries classifier.  That
+work stays in Livermore.  A program that wants both libraries loads both.
+
+The library is named Cephas, the Aramaic name given to Simon, meaning rock.
+
+This first revision is the system, the \texttt{cephas} package, and this
+manual.  \texttt{devices} asks Chorus which GPUs are present.  The models
+come next.
+
+You can download the library from GitHub at:\\
+\url{https://github.com/cgore/cephas}\\
+Chorus is at:\\
+\url{https://github.com/cgore/chorus}\\
+$\Sigma$ is at:\\
+\url{https://github.com/cgore/sigma}\\
+Livermore is at:\\
+\url{https://github.com/cgore/livermore}
+
+The repository stores Git objects with SHA-256.  Use Git 2.30 or later.
+
+\section*{Getting Lisp}
+
+Before using this library you need a working Lisp.  I use and recommend
+\textsc{Sbcl}, Steel Bank Common Lisp, which is available at:\\
+\url{http://www.sbcl.org}
+
+If you are using Debian or a similar Linux distribution (including Ubuntu), you
+can run as root:
+
+\begin{lstlisting}[language=bash]
+apt-get install rlwrap sbcl texlive-full
+\end{lstlisting}
+
+On Fedora or Red Hat:
+
+\begin{lstlisting}[language=bash]
+sudo dnf install sbcl rlwrap curl texlive-scheme-full
+\end{lstlisting}
+
+The GPU toolchain is whatever Chorus requires for the backend on that
+machine.  Chorus documents each target.
+
+\section*{Getting \textsc{Emacs} and \textsc{Slime}}
+
+After installing, the best way to interact with any Common Lisp is via
+\textsc{Slime}, the Superior Lisp Interaction Mode for \textsc{Emacs}, which is
+available at:\\
+\url{http://common-lisp.net/project/slime/}\\
+This can be installed on Debian by:
+
+\begin{lstlisting}[language=bash]
+apt-get install slime emacs emacs-goodies-el
+\end{lstlisting}
+
+\section*{Quicklisp}
+
+Cephas depends on Chorus and on $\Sigma$.  Chorus in turn depends on
+\texttt{cffi}, \texttt{alexandria}, \texttt{cl-pattern},
+\texttt{split-sequence}, \texttt{cl-reexport}, and \texttt{cl-ppcre}.  The
+usual way to obtain those dependencies is Quicklisp:
+
+\begin{lstlisting}[language=bash]
+curl -O https://beta.quicklisp.org/quicklisp.lisp
+sbcl --load quicklisp.lisp \
+     --eval '(quicklisp-quickstart:install)' \
+     --eval '(ql:add-to-init-file)' \
+     --eval '(quit)'
+\end{lstlisting}
+
+\begin{lstlisting}
+(ql:quickload '("cffi"
+                "alexandria"
+                "cl-pattern"
+                "split-sequence"
+                "cl-reexport"
+                "cl-ppcre"))
+\end{lstlisting}
+
+\section*{Using the Library}
+
+Clone the three repositories and register them with \textsc{Asdf}.  There are
+several ways to do that; a symlink into a directory already on
+\texttt{asdf:*central-registry*} is enough.
+
+\begin{lstlisting}[language=bash]
+mkdir -p ~/programming/lisp
+cd ~/programming/lisp
+git clone git@github.com:cgore/sigma.git
+git clone git@github.com:cgore/chorus.git
+git clone git@github.com:cgore/cephas.git
+\end{lstlisting}
+
+Then, in the \textsc{Repl}:
+
+\begin{lstlisting}
+(asdf:load-system :cephas)
+(cephas:devices)
+\end{lstlisting}
+
+\texttt{devices} returns the devices on the current Chorus backend.  When
+that backend cannot see a device, Chorus signals
+\texttt{backend-unavailable}.
+
+\section*{Building this Document}
+
+From the \texttt{documentation} directory:
+
+\begin{lstlisting}[language=bash]
+make
+\end{lstlisting}
+
+That produces \texttt{cephas.dvi}, \texttt{cephas.ps}, and
+\texttt{cephas.pdf}.
