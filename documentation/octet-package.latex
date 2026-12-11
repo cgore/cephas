@@ -1,0 +1,237 @@
+%%%% Copyright (C) 2026, Christopher Mark Gore,
+%%%% Soli Deo Gloria,
+%%%% All rights reserved.
+%%%%
+%%%% 22 Forest Glade Court, Saint Charles, Missouri 63304 USA.
+%%%% Web: http://cgore.com
+%%%% Email: cgore@cgore.com
+%%%%
+%%%% Redistribution and use in source and binary forms, with or without
+%%%% modification, are permitted provided that the following conditions are met:
+%%%%
+%%%%     * Redistributions of source code must retain the above copyright
+%%%%       notice, this list of conditions and the following disclaimer.
+%%%%
+%%%%     * Redistributions in binary form must reproduce the above copyright
+%%%%       notice, this list of conditions and the following disclaimer in the
+%%%%       documentation and/or other materials provided with the distribution.
+%%%%
+%%%%     * Neither the name of Christopher Mark Gore nor the names of other
+%%%%       contributors may be used to endorse or promote products derived from
+%%%%       this software without specific prior written permission.
+%%%%
+%%%% THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+%%%% AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+%%%% IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+%%%% ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+%%%% LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+%%%% CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+%%%% SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+%%%% INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+%%%% CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+%%%% ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+%%%% POSSIBILITY OF SUCH DAMAGE.
+
+\lispPackageChapter{cephas/octet}
+
+The \texttt{cephas/octet} package reads and writes little-endian octets.  
+A model file is a stream of bytes.  
+Integers, IEEE floats, raw bytes, and UTF-8 share one kind of source.  
+A source is an \texttt{octet-buffer}.  
+It may instead be a binary stream.
+
+The stream element type is \texttt{(unsigned-byte 8)}.
+
+\section{Types}
+
+\lispTypeSubsection{octet}
+
+An integer from 0 through 255.
+
+\section{Octet buffers}
+
+\lispFunctionSubsection{make-octet-buffer}
+
+Return an empty octet buffer.  Writes append at the end.  Reads consume from
+the index, which starts at zero.  The buffer can be reread by setting the
+index back to zero.
+
+\lispSyntax
+
+\texttt{(make-octet-buffer)}
+
+\lispReturns
+
+An \texttt{octet-buffer}.
+
+\lispFunctionSubsection{octet-buffer?}
+
+True when the argument is an octet buffer.
+
+\lispSyntax
+
+\texttt{(octet-buffer? \lispVar{object})}
+
+\lispFunctionSubsection{octet-buffer-from-octets}
+
+Return a buffer whose stored octets are \lispVar{octets}, positioned at the
+start.  \lispVar{octets} is a list or a vector.
+
+\lispSyntax
+
+\texttt{(octet-buffer-from-octets \lispVar{octets})}
+
+\lispFunctionSubsection{octet-buffer-contents}
+
+Return a simple vector of the octets stored in \lispVar{buffer}.  Later
+writes do not change that vector.
+
+\lispSyntax
+
+\texttt{(octet-buffer-contents \lispVar{buffer})}
+
+\lispFunctionSubsection{octet-index}
+
+Return the read position of \lispVar{source}.  \texttt{setf} moves it.  The
+position may be one past the last stored octet.  An index outside that range
+signals \texttt{octet-index-error}.
+
+\lispSyntax
+
+\texttt{(octet-index \lispVar{source})}
+
+\texttt{(setf (octet-index \lispVar{source}) \lispVar{new-index})}
+
+\lispFunctionSubsection{octet-length}
+
+Return the number of octets stored in \lispVar{source}.
+
+\lispSyntax
+
+\texttt{(octet-length \lispVar{source})}
+
+\section{Integers}
+
+Multi-byte integers are little-endian.  A read that runs out of octets
+signals \texttt{end-of-octets} and keeps the octets already consumed.  A
+write of a value that does not fit signals \texttt{octet-range-error} and
+writes nothing.
+
+Unsigned access is \texttt{read-u8} and \texttt{write-u8}.  
+The same pair exists for 16, 32, and 64 bits.  
+Signed access is two's complement.  
+It is \texttt{read-i8} and \texttt{write-i8},
+and the same pair for 16, 32, and 64 bits.
+
+\lispSyntax
+
+\texttt{(read-u32 \lispVar{source})}
+
+\texttt{(write-u32 \lispVar{source} \lispVar{value})}
+
+\lispExamples
+
+\begin{lstlisting}
+(let ((buffer (cephas/octet:make-octet-buffer)))
+  (cephas/octet:write-u32 buffer #x46554747)
+  (setf (cephas/octet:octet-index buffer) 0)
+  (cephas/octet:read-u32 buffer))
+\end{lstlisting}
+
+\noindent
+\texttt{\#x46554747} is the four octets \texttt{71}, \texttt{71},
+\texttt{85}, and \texttt{70}: the characters G, G, U, and F.
+
+\section{Floating point}
+
+\texttt{read-f32} and \texttt{write-f32} are IEEE binary32.
+
+\texttt{read-f64} and \texttt{write-f64} are IEEE binary64.
+
+Both layouts are little-endian.  
+The sign of zero is preserved.  
+Infinities and NaNs are preserved on \textsc{Sbcl}.
+
+\lispSyntax
+
+\texttt{(read-f32 \lispVar{source})}
+
+\texttt{(write-f32 \lispVar{source} \lispVar{value})}
+
+\section{Blocks of octets}
+
+\lispFunctionSubsection{read-octets}
+
+Read \lispVar{count} octets and return them as a simple vector.  A negative
+count signals \texttt{octet-range-error}.
+
+\lispSyntax
+
+\texttt{(read-octets \lispVar{source} \lispVar{count})}
+
+\lispFunctionSubsection{write-octets}
+
+Write each octet of \lispVar{octets}, a list or a vector, to
+\lispVar{source}.
+
+\lispSyntax
+
+\texttt{(write-octets \lispVar{source} \lispVar{octets})}
+
+\lispFunctionSubsection{skip-octets}
+
+Discard \lispVar{count} octets by moving the read position forward.
+
+\lispSyntax
+
+\texttt{(skip-octets \lispVar{source} \lispVar{count})}
+
+\section{UTF-8}
+
+\lispFunctionSubsection{encode-utf8}
+
+Return a simple vector of the UTF-8 octets of \lispVar{string}.  A code
+point outside Unicode, or a UTF-16 surrogate, signals \texttt{utf8-error}.
+
+\lispSyntax
+
+\texttt{(encode-utf8 \lispVar{string})}
+
+\lispFunctionSubsection{decode-utf8}
+
+Return the string encoded by \lispVar{octets} from \lispVar{start} to
+\lispVar{end}.  
+Overlong sequences signal \texttt{utf8-error}.  
+So do truncated sequences, surrogates, and code points past U+10FFFF.
+
+\lispSyntax
+
+\texttt{(decode-utf8 \lispVar{octets} \&key \lispVar{start} \lispVar{end})}
+
+\section{Conditions}
+
+\texttt{end-of-octets} is signaled when a read passes the last octet.
+
+\texttt{end-of-octets-source} returns that source.
+
+\texttt{octet-range-error} is signaled when a value does not fit,
+or a count is negative.
+
+\texttt{octet-range-error-value} is the rejected value.
+
+\texttt{octet-range-error-bits} is the requested width.
+
+\texttt{octet-range-error-signed} is true for a signed width.
+
+A width of zero means the value was used as a count.
+
+\texttt{octet-index-error} is signaled when a position is outside a source.
+
+\texttt{octet-index-error-index} is the rejected index.
+
+\texttt{octet-index-error-length} is the stored length.
+
+\texttt{utf8-error} is signaled when a UTF-8 sequence is not valid Unicode.
+\texttt{utf8-error-reason} is a string.  \texttt{utf8-error-index} is the
+octet position, or \texttt{nil} when the failure is a code point rather than
+a byte sequence.

@@ -78,4 +78,5 @@
                       (reload system)))
 
   :components ((:module "source"
-                :components ((:file "cephas")))))
+                :components ((:file "octet")
+                             (:file "cephas")))))

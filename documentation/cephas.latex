@@ -123,6 +123,8 @@
 
 \input{cephas-package.latex}
 
+\input{octet-package.latex}
+
 \backmatter
 
 \cleardoublepage
