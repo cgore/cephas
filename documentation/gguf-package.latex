@@ -1,0 +1,279 @@
+%%%% Copyright (C) 2026, Christopher Mark Gore,
+%%%% Soli Deo Gloria,
+%%%% All rights reserved.
+%%%%
+%%%% 22 Forest Glade Court, Saint Charles, Missouri 63304 USA.
+%%%% Web: http://cgore.com
+%%%% Email: cgore@cgore.com
+%%%%
+%%%% Redistribution and use in source and binary forms, with or without
+%%%% modification, are permitted provided that the following conditions are met:
+%%%%
+%%%%     * Redistributions of source code must retain the above copyright
+%%%%       notice, this list of conditions and the following disclaimer.
+%%%%
+%%%%     * Redistributions in binary form must reproduce the above copyright
+%%%%       notice, this list of conditions and the following disclaimer in the
+%%%%       documentation and/or other materials provided with the distribution.
+%%%%
+%%%%     * Neither the name of Christopher Mark Gore nor the names of other
+%%%%       contributors may be used to endorse or promote products derived from
+%%%%       this software without specific prior written permission.
+%%%%
+%%%% THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+%%%% AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+%%%% IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+%%%% ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+%%%% LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+%%%% CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+%%%% SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+%%%% INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+%%%% CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+%%%% ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+%%%% POSSIBILITY OF SUCH DAMAGE.
+
+\lispPackageChapter{cephas/gguf}
+
+The \texttt{cephas/gguf} package reads and writes GGUF containers.  
+A container holds metadata, a tensor directory, and the tensor octets.  
+Those octets stay in the layout stored in the file.  
+A quantized tensor is not expanded to floating point.
+
+Versions 2 and 3 are accepted.  
+The file is little-endian.  
+The first four octets are the characters G, G, U, and F.
+
+\section{Conditions}
+
+\texttt{gguf-error} is signaled when a container cannot be read or written.
+
+\texttt{gguf-error-reason} is a string.
+
+A truncated file signals \texttt{gguf-error}.  
+So does a version other than 2 or 3, a duplicated key, an alignment that is
+not a power of two, and a tensor whose octets are the wrong length.
+
+\section{Reading and writing}
+
+\lispFunctionSubsection{read-gguf}
+
+Read a container from \lispVar{source}.  
+\lispVar{source} is a pathname or a namestring.  
+It may instead be an octet vector, an octet buffer, or a binary stream.  
+Metadata and the tensor directory are read now.  
+Tensor octets stay in the file, or in the vector, until they are copied.
+
+\lispSyntax
+
+\texttt{(read-gguf \lispVar{source})}
+
+\lispReturns
+
+A \texttt{gguf} container.
+
+\lispFunctionSubsection{write-gguf}
+
+Return the octets of a new container.
+
+\lispVar{entries} is a list of metadata triples, in file order.  
+Each triple is a key, a value type, and a value.  
+\lispVar{tensors} is a list of tensors.  
+The data slot of each tensor holds the octets to write.  
+\lispVar{version} is 2 or 3.  
+\lispVar{alignment} defaults to 32 and must be a power of two.
+
+When \lispVar{entries} already contains \texttt{general.alignment}, that
+value is the alignment written.  
+Otherwise the entry is added.
+
+\lispSyntax
+
+\texttt{(write-gguf \&key \lispVar{version} \lispVar{alignment})}
+
+\texttt{\lispVar{entries} \lispVar{tensors}}
+
+\lispFunctionSubsection{gguf-tensor-octets}
+
+Return a fresh vector of the octets of \lispVar{tensor} in \lispVar{gguf}.  
+The length is the stored size.  
+Quantized blocks are copied as stored.
+
+The container must have been read from a pathname or from octets.  
+A stream that was not retained signals \texttt{gguf-error}.
+
+\lispSyntax
+
+\texttt{(gguf-tensor-octets \lispVar{gguf} \lispVar{tensor})}
+
+\section{Containers}
+
+\lispFunctionSubsection{gguf?}
+
+True when the argument is a container.
+
+A container prints with its version, its key count, and its tensor count.
+
+\lispFunctionSubsection{gguf-version}
+
+The GGUF version, 2 or 3.
+
+\lispFunctionSubsection{gguf-metadata-keys}
+
+The metadata keys, in file order.
+
+\lispFunctionSubsection{gguf-tensors}
+
+The tensor directory, in file order.
+
+\lispFunctionSubsection{gguf-alignment}
+
+The alignment of the tensor data, in octets.  
+The default, when the file does not say, is 32.
+
+\lispFunctionSubsection{gguf-data-offset}
+
+The index of the first tensor-data octet.
+
+\lispFunctionSubsection{gguf-pathname}
+
+The file the container was read from, or \texttt{nil}.
+
+\section{Metadata}
+
+\lispFunctionSubsection{gguf-meta?}
+
+True when \lispVar{gguf} has a value for \lispVar{key}.
+
+\lispSyntax
+
+\texttt{(gguf-meta? \lispVar{gguf} \lispVar{key})}
+
+\lispFunctionSubsection{gguf-meta}
+
+Return the value stored under \lispVar{key}.  
+A missing key signals \texttt{gguf-error}.  
+A boolean false is \texttt{nil}, and \texttt{gguf-meta?} distinguishes that
+from a missing key.
+
+\lispSyntax
+
+\texttt{(gguf-meta \lispVar{gguf} \lispVar{key})}
+
+A value type is one of \texttt{:uint8}, \texttt{:int8}, \texttt{:uint16},
+\texttt{:int16}, \texttt{:uint32}, or \texttt{:int32}.  
+It may also be \texttt{:uint64} or \texttt{:int64}.  
+It may also be \texttt{:float32} or \texttt{:float64}.  
+It may also be \texttt{:bool}, \texttt{:string}, or \texttt{:array}.
+
+\lispFunctionSubsection{gguf-value?}
+
+True when the argument is a typed metadata value.
+
+\texttt{gguf-value-type} is the value type.
+
+\texttt{gguf-value-value} is the value.
+
+\lispFunctionSubsection{gguf-bytes?}
+
+True when the argument is a string whose octets are not valid UTF-8.  
+Tokenizer pieces are byte strings.  
+A piece that is not Unicode is kept as octets so it can be written back.
+
+\texttt{gguf-bytes-octets} is that vector.
+
+A metadata key has to be valid UTF-8.
+
+\lispFunctionSubsection{gguf-array?}
+
+True when the argument is a GGUF array.
+
+\texttt{gguf-array-element-type} is the type of each element.
+
+\texttt{gguf-array-elements} is a vector of the elements.
+
+The element type is kept so an empty array can be written back.
+
+\section{Tensors}
+
+\lispFunctionSubsection{gguf-tensor?}
+
+True when the argument is a tensor directory entry.
+
+\texttt{gguf-tensor-name} is the name.
+
+\texttt{gguf-tensor-dimensions} is the shape, in file order.  
+An empty list is a scalar.
+
+\texttt{gguf-tensor-type} is a GGML keyword when the type id is known.  
+Otherwise it is the integer id.
+
+\texttt{gguf-tensor-offset} is where the tensor starts.
+
+That index is relative to \texttt{gguf-data-offset}.
+
+Each tensor starts on an alignment boundary.
+
+\texttt{gguf-tensor-data} holds the octets when the tensor was built to be
+written.  
+It is \texttt{nil} when the tensor was read.
+
+\lispFunctionSubsection{make-gguf-tensor}
+
+Build a tensor for \texttt{write-gguf}.
+
+\lispSyntax
+
+\texttt{(make-gguf-tensor :name \lispVar{name} :dimensions \lispVar{dims})}
+
+\texttt{:type \lispVar{type} :data \lispVar{octets}}
+
+\section{Storage size}
+
+\lispFunctionSubsection{ggml-nbytes}
+
+Return the stored size of a tensor, in octets.
+
+\lispVar{type} names the GGML type.
+
+\lispVar{dimensions} is the shape.
+
+The count is not a float32 expansion.
+
+An unknown type signals \texttt{gguf-error}.  
+So does a negative dimension, and a length that is not a whole number of
+blocks.
+
+\lispSyntax
+
+\texttt{(ggml-nbytes \lispVar{type} \lispVar{dimensions})}
+
+\lispVar{type} is a keyword or the integer id from the file.
+
+The known types, and the octets in one block, are:
+
+\begin{center}
+\begin{tabular}{lrl}
+\texttt{:f32} & 4 & 1 element \\
+\texttt{:f16} & 2 & 1 element \\
+\texttt{:q4\_0} & 18 & 32 elements \\
+\texttt{:q4\_1} & 20 & 32 elements \\
+\texttt{:q5\_0} & 22 & 32 elements \\
+\texttt{:q5\_1} & 24 & 32 elements \\
+\texttt{:q8\_0} & 34 & 32 elements \\
+\texttt{:q8\_1} & 36 & 32 elements \\
+\texttt{:q2\_k} & 84 & 256 elements \\
+\texttt{:q3\_k} & 110 & 256 elements \\
+\texttt{:q4\_k} & 144 & 256 elements \\
+\texttt{:q5\_k} & 176 & 256 elements \\
+\texttt{:q6\_k} & 210 & 256 elements \\
+\texttt{:q8\_k} & 292 & 256 elements \\
+\end{tabular}
+\end{center}
+
+\texttt{ggml-type-id} is the integer stored in the file.
+
+\texttt{ggml-type-name} is the keyword.
+
+\texttt{ggml-type-size} is the octets in one block.
+
+\texttt{ggml-type-block} is the elements in one block.

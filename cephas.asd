@@ -79,4 +79,6 @@
 
   :components ((:module "source"
                 :components ((:file "octet")
+                             (:file "gguf"
+                              :depends-on ("octet"))
                              (:file "cephas")))))

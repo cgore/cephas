@@ -54,9 +54,9 @@ work stays in Livermore.  A program that wants both libraries loads both.
 
 The library is named Cephas, the Aramaic name given to Simon, meaning rock.
 
-This revision reads and writes the little-endian octets that model files are
-made of, and \texttt{devices} asks Chorus which GPUs are present.  A model
-loader comes next.
+This revision reads GGUF containers, the model files used by LM Studio on
+this machine, and the little-endian octets they are made of.  
+\texttt{devices} asks Chorus which GPUs are present.
 
 You can download the library from GitHub at:\\
 \url{https://github.com/cgore/cephas}\\

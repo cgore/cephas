@@ -125,6 +125,8 @@
 
 \input{octet-package.latex}
 
+\input{gguf-package.latex}
+
 \backmatter
 
 \cleardoublepage
