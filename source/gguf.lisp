@@ -36,6 +36,7 @@
   (:use
     :common-lisp
     :cephas/octet
+    :cephas/model
     :sigma/behave)
   (:export
     :gguf-error
@@ -80,7 +81,8 @@
     :gguf-meta?
     :read-gguf
     :write-gguf
-    :gguf-tensor-octets))
+    :gguf-tensor-octets
+    :gguf-model-spec))
 (in-package :cephas/gguf)
 
 (defconstant +gguf-magic+ #x46554747
@@ -763,3 +765,195 @@ SOURCE is a pathname, a namestring, an octet vector, an octet buffer, or a binar
                    first-data)
     (should-equalp (gguf-tensor-octets gguf (second (gguf-tensors gguf)))
                    second-data)))
+
+(defun architecture-keyword (gguf)
+  "Return the Cephas architecture keyword stored in GGUF."
+  (let ((name (gguf-meta gguf "general.architecture")))
+    (cond
+      ((equal name "llama") :llama)
+      (t (error 'gguf-error :reason "GGUF architecture is unknown.")))))
+
+(defun architecture-key (architecture suffix)
+  "Return the metadata key ARCHITECTURE uses for SUFFIX."
+  (format nil "~A.~A"
+          (ecase architecture
+            (:llama "llama"))
+          suffix))
+
+(defun metadata-count (gguf key)
+  "Return the positive integer GGUF stores at KEY."
+  (let ((value (gguf-meta gguf key)))
+    (unless (and (integerp value) (plusp value))
+      (error 'gguf-error
+             :reason "GGUF model count is not a positive integer."))
+    value))
+
+(defun metadata-float (gguf key default)
+  "Return the real at KEY, or DEFAULT when KEY is absent."
+  (if (gguf-meta? gguf key)
+      (let ((value (gguf-meta gguf key)))
+        (unless (realp value)
+          (error 'gguf-error
+                 :reason "GGUF model parameter is not a real."))
+        (float value 1.0))
+      default))
+
+(defun metadata-name (gguf)
+  "Return the model name stored in GGUF, or NIL when the file has none."
+  (if (gguf-meta? gguf "general.name")
+      (let ((name (gguf-meta gguf "general.name")))
+        (unless (stringp name)
+          (error 'gguf-error :reason "GGUF model name is not a string."))
+        name)
+      nil))
+
+(defun vocabulary-size (gguf architecture)
+  "Return the vocabulary size declared by GGUF."
+  (let ((key (architecture-key architecture "vocab_size")))
+    (cond
+      ((gguf-meta? gguf key)
+       (metadata-count gguf key))
+      ((gguf-meta? gguf "tokenizer.ggml.tokens")
+       (let ((tokens (gguf-meta gguf "tokenizer.ggml.tokens")))
+         (unless (gguf-array? tokens)
+           (error 'gguf-error :reason "GGUF vocabulary is not an array."))
+         (let ((size (length (gguf-array-elements tokens))))
+           (unless (plusp size)
+             (error 'gguf-error :reason "GGUF vocabulary is empty."))
+           size)))
+      (t
+       (error 'gguf-error :reason "GGUF vocabulary size is missing.")))))
+
+(defun gguf-model-spec (gguf)
+  "Return the Cephas model spec described by the metadata of GGUF.
+
+Only the Llama architecture is accepted.  A missing key-value head count is the query head count.  A missing rope base is 10000.  A missing RMS epsilon is 1e-5.  The vocabulary size is llama.vocab_size when that key is present, and otherwise the length of tokenizer.ggml.tokens."
+  (let* ((architecture (architecture-keyword gguf))
+         (heads (metadata-count gguf
+                                (architecture-key architecture
+                                                  "attention.head_count")))
+         (kv-key (architecture-key architecture "attention.head_count_kv"))
+         (kv (if (gguf-meta? gguf kv-key)
+                 (metadata-count gguf kv-key)
+                 heads))
+         (embedding (metadata-count gguf
+                                    (architecture-key architecture
+                                                      "embedding_length"))))
+    (unless (zerop (mod heads kv))
+      (error 'gguf-error
+             :reason "GGUF head count is not a multiple of the key-value head count."))
+    (unless (zerop (mod embedding heads))
+      (error 'gguf-error
+             :reason "GGUF embedding length is not a multiple of the head count."))
+    (make-model-spec
+     :architecture architecture
+     :name (metadata-name gguf)
+     :block-count (metadata-count gguf
+                                  (architecture-key architecture "block_count"))
+     :context-length (metadata-count gguf
+                                     (architecture-key architecture
+                                                       "context_length"))
+     :embedding-length embedding
+     :feed-forward-length (metadata-count gguf
+                                          (architecture-key architecture
+                                                            "feed_forward_length"))
+     :head-count heads
+     :head-count-kv kv
+     :rope-frequency-base (metadata-float gguf
+                                          (architecture-key architecture
+                                                            "rope.freq_base")
+                                          10000.0)
+     :rms-epsilon (metadata-float gguf
+                                  (architecture-key architecture
+                                                    "attention.layer_norm_rms_epsilon")
+                                  1.0e-5)
+     :vocabulary-size (vocabulary-size gguf architecture))))
+
+(behavior 'gguf-model-spec
+  (labels ((entries (&key (name "tiny")
+                          (blocks 2)
+                          (context 8)
+                          (embedding 4)
+                          (feed 8)
+                          (heads 2)
+                          kv
+                          rope
+                          epsilon
+                          vocab
+                          tokens)
+             (let ((rows `(("general.architecture" :string "llama")
+                           ("llama.block_count" :uint32 ,blocks)
+                           ("llama.context_length" :uint32 ,context)
+                           ("llama.embedding_length" :uint32 ,embedding)
+                           ("llama.feed_forward_length" :uint32 ,feed)
+                           ("llama.attention.head_count" :uint32 ,heads))))
+               (when name
+                 (setf rows (append rows
+                                    `(("general.name" :string ,name)))))
+               (when kv
+                 (setf rows (append rows
+                                    `(("llama.attention.head_count_kv"
+                                       :uint32 ,kv)))))
+               (when rope
+                 (setf rows (append rows
+                                    `(("llama.rope.freq_base" :float32 ,rope)))))
+               (when epsilon
+                 (setf rows (append rows
+                                    `(("llama.attention.layer_norm_rms_epsilon"
+                                       :float32 ,epsilon)))))
+               (when vocab
+                 (setf rows (append rows
+                                    `(("llama.vocab_size" :uint32 ,vocab)))))
+               (when tokens
+                 (setf rows (append rows
+                                    `(("tokenizer.ggml.tokens"
+                                       :array
+                                       ,(make-gguf-array :element-type :string
+                                                         :elements tokens))))))
+               rows))
+           (spec (&rest args &key &allow-other-keys)
+             (gguf-model-spec
+              (read-gguf (write-gguf :entries (apply #'entries args))))))
+    (let ((spec (spec :kv 1 :rope 10000.0 :epsilon 0.0078125 :vocab 32
+                      :tokens #("a" "b"))))
+      (should-be-true (model-spec? spec))
+      (should-equal (model-spec-architecture spec) :llama)
+      (should-equal (model-spec-name spec) "tiny")
+      (should= (model-spec-block-count spec) 2)
+      (should= (model-spec-context-length spec) 8)
+      (should= (model-spec-embedding-length spec) 4)
+      (should= (model-spec-feed-forward-length spec) 8)
+      (should= (model-spec-head-count spec) 2)
+      (should= (model-spec-head-count-kv spec) 1)
+      (should= (model-spec-rope-frequency-base spec) 10000.0)
+      (should= (model-spec-rms-epsilon spec) 0.0078125)
+      (should= (model-spec-vocabulary-size spec) 32))
+    (let ((spec (spec :name nil :tokens #("a" "b" "c"))))
+      (should-be-null (model-spec-name spec))
+      (should= (model-spec-head-count-kv spec) 2)
+      (should= (model-spec-rope-frequency-base spec) 10000.0)
+      (should= (model-spec-rms-epsilon spec) 1.0e-5)
+      (should= (model-spec-vocabulary-size spec) 3))
+    (should-be-true
+      (signals? 'gguf-error
+                (lambda ()
+                  (gguf-model-spec
+                   (read-gguf
+                    (write-gguf
+                     :entries '(("general.architecture" :string "qwen2"))))))))
+    (should-be-true
+      (signals? 'gguf-error
+                (lambda ()
+                  (spec :embedding 6 :heads 4))))
+    (should-be-true
+      (signals? 'gguf-error
+                (lambda ()
+                  (spec :kv 3))))
+    (should-be-true
+      (signals? 'gguf-error
+                (lambda ()
+                  (spec :blocks 0))))
+    (should-be-true
+      (signals? 'gguf-error
+                (lambda ()
+                  (spec :tokens #()))))))

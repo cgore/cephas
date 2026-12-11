@@ -127,6 +127,8 @@
 
 \input{gguf-package.latex}
 
+\input{model-package.latex}
+
 \backmatter
 
 \cleardoublepage

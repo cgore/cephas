@@ -32,7 +32,7 @@
 #### ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 #### POSSIBILITY OF SUCH DAMAGE.
 
-LATEX_FILES=cephas.latex copyright.latex introduction.latex cephas-package.latex octet-package.latex gguf-package.latex
+LATEX_FILES=cephas.latex copyright.latex introduction.latex cephas-package.latex octet-package.latex gguf-package.latex model-package.latex
 
 all: cephas.dvi cephas.ps cephas.pdf
 

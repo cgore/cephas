@@ -105,6 +105,30 @@ A stream that was not retained signals \texttt{gguf-error}.
 
 \texttt{(gguf-tensor-octets \lispVar{gguf} \lispVar{tensor})}
 
+\lispFunctionSubsection{gguf-model-spec}
+
+Return the model spec described by the metadata of \lispVar{gguf}.
+
+The architecture string and the architecture keys stay in this package.  
+The spec uses Cephas slot names.  
+Only the Llama architecture is accepted in this revision.  
+A missing count, an unknown architecture, or a head count that does not
+divide the embedding length signals \texttt{gguf-error}.
+
+When the key-value head count is absent, it is the head count.  
+When the rope base is absent, it is 10000.  
+When the RMS epsilon is absent, it is \texttt{1.0e-5}.  
+The vocabulary size is the architecture value when that key is present.  
+Otherwise it is the length of the tokenizer token array.
+
+\lispSyntax
+
+\texttt{(gguf-model-spec \lispVar{gguf})}
+
+\lispReturns
+
+A \texttt{model-spec}.
+
 \section{Containers}
 
 \lispFunctionSubsection{gguf?}

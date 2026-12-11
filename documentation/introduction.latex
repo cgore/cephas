@@ -55,7 +55,7 @@ work stays in Livermore.  A program that wants both libraries loads both.
 The library is named Cephas, the Aramaic name given to Simon, meaning rock.
 
 This revision reads GGUF containers, the model files used by LM Studio on
-this machine, and the little-endian octets they are made of.  
+this machine, and the Llama shape stored in their metadata.  
 \texttt{devices} asks Chorus which GPUs are present.
 
 You can download the library from GitHub at:\\

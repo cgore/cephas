@@ -1,0 +1,111 @@
+%%%% Copyright (C) 2026, Christopher Mark Gore,
+%%%% Soli Deo Gloria,
+%%%% All rights reserved.
+%%%%
+%%%% 22 Forest Glade Court, Saint Charles, Missouri 63304 USA.
+%%%% Web: http://cgore.com
+%%%% Email: cgore@cgore.com
+%%%%
+%%%% Redistribution and use in source and binary forms, with or without
+%%%% modification, are permitted provided that the following conditions are met:
+%%%%
+%%%%     * Redistributions of source code must retain the above copyright
+%%%%       notice, this list of conditions and the following disclaimer.
+%%%%
+%%%%     * Redistributions in binary form must reproduce the above copyright
+%%%%       notice, this list of conditions and the following disclaimer in the
+%%%%       documentation and/or other materials provided with the distribution.
+%%%%
+%%%%     * Neither the name of Christopher Mark Gore nor the names of other
+%%%%       contributors may be used to endorse or promote products derived from
+%%%%       this software without specific prior written permission.
+%%%%
+%%%% THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+%%%% AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+%%%% IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+%%%% ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+%%%% LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+%%%% CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+%%%% SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+%%%% INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+%%%% CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+%%%% ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+%%%% POSSIBILITY OF SUCH DAMAGE.
+
+\lispPackageChapter{cephas/model}
+
+The \texttt{cephas/model} package is the shape of a loaded model.  
+It records the counts a forward pass needs.  
+It does not record the file format, and it does not hold weight octets.
+
+\section{Model specs}
+
+\lispFunctionSubsection{model-spec?}
+
+True when the argument is a model spec.
+
+A spec prints with its architecture and its block count.
+
+\lispFunctionSubsection{make-model-spec}
+
+Build a spec from the counts below.  
+Readers of a file call this.  
+A program can also call it directly.
+
+\lispSyntax
+
+\texttt{(make-model-spec :architecture \lispVar{architecture})}
+
+\texttt{:name \lispVar{name} :block-count \lispVar{blocks}}
+
+\texttt{:context-length \lispVar{context}}
+
+\texttt{:embedding-length \lispVar{embedding}}
+
+\texttt{:feed-forward-length \lispVar{feed}}
+
+\texttt{:head-count \lispVar{heads}}
+
+\texttt{:head-count-kv \lispVar{kv-heads}}
+
+\texttt{:rope-frequency-base \lispVar{rope-base}}
+
+\texttt{:rms-epsilon \lispVar{epsilon}}
+
+\texttt{:vocabulary-size \lispVar{vocabulary}}
+
+\section{Slots}
+
+\texttt{model-spec-architecture} is a keyword.
+
+This revision produces \texttt{:llama}.
+
+\texttt{model-spec-name} is a string, or \texttt{nil}.
+
+\texttt{nil} means the file has no name.
+
+\texttt{model-spec-block-count} is the number of transformer blocks.
+
+\texttt{model-spec-context-length} is the longest context.
+
+\texttt{model-spec-embedding-length} is the width of one token.
+
+\texttt{model-spec-feed-forward-length} is the hidden width.
+
+\texttt{model-spec-head-count} is the number of query heads.
+
+\texttt{model-spec-head-count-kv} is the number of key heads.
+
+That count also covers the value heads.
+
+It divides the query head count.
+
+\texttt{model-spec-rope-frequency-base} is the RoPE base.
+
+The default is 10000.
+
+\texttt{model-spec-rms-epsilon} is the RMS norm epsilon.
+
+The default is \texttt{1.0e-5}.
+
+\texttt{model-spec-vocabulary-size} is the number of token ids.
